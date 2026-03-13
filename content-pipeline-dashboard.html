@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NWA Automated - Content Pipeline</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f0f0f;
+      color: #e5e5e5;
+      min-height: 100vh;
+    }
+    .header {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      padding: 20px 30px;
+      border-bottom: 1px solid #333;
+    }
+    .header h1 { font-size: 1.5rem; color: #00d4ff; }
+    .header p { color: #888; font-size: 0.9rem; margin-top: 5px; }
+    
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 15px;
+      margin-bottom: 30px;
+    }
+    .stat-card {
+      background: #1a1a1a;
+      border-radius: 10px;
+      padding: 20px;
+      text-align: center;
+      border: 1px solid #333;
+    }
+    .stat-card .number { font-size: 2rem; font-weight: bold; color: #00d4ff; }
+    .stat-card .label { color: #888; font-size: 0.85rem; margin-top: 5px; }
+    
+    .section-title {
+      font-size: 1.2rem;
+      margin-bottom: 15px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .section-title::before {
+      content: '';
+      width: 4px;
+      height: 20px;
+      background: #00d4ff;
+      border-radius: 2px;
+    }
+    
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    
+    .content-card {
+      background: #1a1a1a;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #333;
+      transition: transform 0.2s, box-shadow 0.2s;
+      cursor: pointer;
+    }
+    .content-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 30px rgba(0,212,255,0.15);
+      border-color: #00d4ff;
+    }
+    
+    .card-preview {
+      height: 140px;
+      background: linear-gradient(135deg, #2a2a3e 0%, #1a1a2e 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .platform-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .platform-tiktok { background: #ff0050; color: white; }
+    .platform-youtube { background: #ff0000; color: white; }
+    
+    .play-icon {
+      width: 50px;
+      height: 50px;
+      background: rgba(0,0,0,0.6);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .play-icon::after {
+      content: '▶';
+      font-size: 18px;
+      margin-left: 3px;
+    }
+    
+    .card-body { padding: 15px; }
+    .card-title { font-weight: 600; margin-bottom: 8px; color: #fff; }
+    .card-meta { font-size: 0.8rem; color: #888; }
+    
+    .status-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      margin-top: 10px;
+    }
+    .status-draft { background: #3a3a4a; color: #aaa; }
+    .status-scheduled { background: #1a3a2e; color: #00ff88; }
+    .status-published { background: #1a2a3a; color: #00d4ff; }
+    
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    .modal-overlay.active { display: flex; }
+    
+    .modal {
+      background: #1a1a1a;
+      border-radius: 16px;
+      width: 90%;
+      max-width: 600px;
+      max-height: 90vh;
+      overflow: auto;
+      border: 1px solid #333;
+    }
+    .modal-header {
+      padding: 20px;
+      border-bottom: 1px solid #333;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-header h2 { color: #00d4ff; }
+    .close-btn {
+      background: none;
+      border: none;
+      color: #888;
+      font-size: 1.5rem;
+      cursor: pointer;
+    }
+    .close-btn:hover { color: #fff; }
+    
+    .modal-body { padding: 20px; }
+    
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid #333;
+    }
+    .detail-label { color: #888; }
+    .detail-value { color: #fff; font-weight: 500; }
+    
+    .video-preview {
+      width: 100%;
+      height: 200px;
+      background: #000;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .action-buttons {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .btn {
+      flex: 1;
+      padding: 12px 20px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-primary { background: #00d4ff; color: #000; }
+    .btn-primary:hover { background: #00b8e6; }
+    .btn-secondary { background: #333; color: #fff; }
+    .btn-secondary:hover { background: #444; }
+    
+    /* Status Flow */
+    .status-flow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 15px;
+      padding: 15px;
+      background: #151515;
+      border-radius: 8px;
+    }
+    .flow-step {
+      flex: 1;
+      text-align: center;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+    }
+    .flow-step.active { background: #00d4ff; color: #000; }
+    .flow-step.pending { background: #2a2a2a; color: #666; }
+    .flow-arrow { color: #444; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>📹 Content Pipeline</h1>
+    <p>NWA Automated - Social Media Content Management</p>
+  </div>
+  
+  <div class="container">
+    <div class="stats">
+      <div class="stat-card">
+        <div class="number">6</div>
+        <div class="label">Total Posts</div>
+      </div>
+      <div class="stat-card">
+        <div class="number">3</div>
+        <div class="label">Drafts</div>
+      </div>
+      <div class="stat-card">
+        <div class="number">3</div>
+        <div class="label">Ready to Publish</div>
+      </div>
+      <div class="stat-card">
+        <div class="number">0</div>
+        <div class="label">Published</div>
+      </div>
+    </div>
+    
+    <h2 class="section-title">Content Queue</h2>
+    <div class="pipeline-grid" id="contentGrid">
+      <!-- Cards populated by JS -->
+    </div>
+  </div>
+  
+  <!-- Modal -->
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">Content Details</h2>
+        <button class="close-btn" onclick="closeModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="video-preview" id="modalPreview">
+          <div class="play-icon"></div>
+        </div>
+        
+        <div class="detail-row">
+          <span class="detail-label">Video File</span>
+          <span class="detail-value" id="modalFile">-</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Platform</span>
+          <span class="detail-value" id="modalPlatform">-</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Duration</span>
+          <span class="detail-value" id="modalDuration">-</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Status</span>
+          <span class="detail-value" id="modalStatus">-</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Scheduled Date</span>
+          <span class="detail-value" id="modalScheduled">-</span>
+        </div>
+        
+        <div class="status-flow">
+          <div class="flow-step active" id="flowDraft">Draft</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step pending" id="flowScheduled">Scheduled</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step pending" id="flowPublished">Published</div>
+        </div>
+        
+        <div class="action-buttons">
+          <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+          <button class="btn btn-primary" id="actionBtn" onclick="takeAction()">Schedule Post</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <script>
+    const contentData = [
+      { id: 1, title: "Hook - Attention Grabber", file: "tt1-hook.mp4", platform: "TikTok", duration: "15s", status: "draft", scheduled: "TBD" },
+      { id: 2, title: "Demo - Product Show", file: "tt2-demo.mp4", platform: "TikTok", duration: "15s", status: "draft", scheduled: "TBD" },
+      { id: 3, title: "CTA - Call to Action", file: "tt3-cta.mp4", platform: "TikTok", duration: "15s", status: "scheduled", scheduled: "2026-03-15" },
+      { id: 4, title: "Intro - Brand Introduction", file: "yt1-intro.mp4", platform: "YouTube", duration: "60s", status: "draft", scheduled: "TBD" },
+      { id: 5, title: "Service - What We Do", file: "yt2-service.mp4", platform: "YouTube", duration: "60s", status: "scheduled", scheduled: "2026-03-16" },
+      { id: 6, title: "CTA - Call to Action", file: "yt3-cta.mp4", platform: "YouTube", duration: "60s", status: "scheduled", scheduled: "2026-03-17" },
+    ];
+    
+    function getStatusBadge(status) {
+      const classes = { draft: 'status-draft', scheduled: 'status-scheduled', published: 'status-published' };
+      const labels = { draft: 'Draft', scheduled: 'Scheduled', published: 'Published' };
+      return `<span class="status-badge ${classes[status]}">${labels[status]}</span>`;
+    }
+    
+    function renderCards() {
+      const grid = document.getElementById('contentGrid');
+      grid.innerHTML = contentData.map(item => `
+        <div class="content-card" onclick="openModal(${item.id})">
+          <div class="card-preview">
+            <span class="platform-badge platform-${item.platform.toLowerCase()}">${item.platform}</span>
+            <div class="play-icon"></div>
+          </div>
+          <div class="card-body">
+            <div class="card-title">${item.title}</div>
+            <div class="card-meta">${item.duration} • ${item.file}</div>
+            ${getStatusBadge(item.status)}
+          </div>
+        </div>
+      `).join('');
+    }
+    
+    function openModal(id) {
+      const item = contentData.find(c => c.id === id);
+      if (!item) return;
+      
+      document.getElementById('modalTitle').textContent = item.title;
+      document.getElementById('modalFile').textContent = item.file;
+      document.getElementById('modalPlatform').textContent = item.platform;
+      document.getElementById('modalDuration').textContent = item.duration;
+      document.getElementById('modalStatus').textContent = item.status.charAt(0).toUpperCase() + item.status.slice(1);
+      document.getElementById('modalScheduled').textContent = item.scheduled;
+      
+      // Update status flow
+      document.getElementById('flowDraft').className = 'flow-step active';
+      document.getElementById('flowScheduled').className = item.status === 'scheduled' || item.status === 'published' ? 'flow-step active' : 'flow-step pending';
+      document.getElementById('flowPublished').className = item.status === 'published' ? 'flow-step active' : 'flow-step pending';
+      
+      // Update action button
+      const actionBtn = document.getElementById('actionBtn');
+      if (item.status === 'draft') {
+        actionBtn.textContent = 'Schedule Post';
+        actionBtn.onclick = () => schedulePost(id);
+      } else if (item.status === 'scheduled') {
+        actionBtn.textContent = 'Publish Now';
+        actionBtn.onclick = () => publishPost(id);
+      } else {
+        actionBtn.textContent = 'View Stats';
+        actionBtn.onclick = () => alert('Analytics coming soon!');
+      }
+      
+      document.getElementById('modal').classList.add('active');
+    }
+    
+    function closeModal() {
+      document.getElementById('modal').classList.remove('active');
+    }
+    
+    function schedulePost(id) {
+      const item = contentData.find(c => c.id === id);
+      if (item) {
+        item.status = 'scheduled';
+        item.scheduled = new Date().toISOString().split('T')[0];
+        renderCards();
+        openModal(id);
+      }
+    }
+    
+    function publishPost(id) {
+      const item = contentData.find(c => c.id === id);
+      if (item) {
+        item.status = 'published';
+        renderCards();
+        openModal(id);
+      }
+    }
+    
+    function takeAction() {
+      // Default action - can be customized
+    }
+    
+    // Close modal on outside click
+    document.getElementById('modal').addEventListener('click', (e) => {
+      if (e.target.id === 'modal') closeModal();
+    });
+    
+    renderCards();
+  </script>
+</body>
+</html>
